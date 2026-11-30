@@ -1,0 +1,117 @@
+import { Menu, X } from 'lucide-react';
+import { useState } from 'react';
+import type { PageRoute } from '../data/trinityData';
+
+interface NavbarProps {
+  currentRoute: PageRoute;
+  onNavigate: (route: PageRoute) => void;
+}
+
+const NAV_ITEMS: { route: PageRoute; label: string }[] = [
+  { route: 'events', label: 'Events' },
+  { route: 'workshops', label: 'Workshops' },
+  { route: 'orations', label: 'Orations' },
+  { route: 'tedx', label: 'TEDx' },
+];
+
+export function Navbar({ currentRoute, onNavigate }: NavbarProps) {
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  const handleSelect = (route: PageRoute) => {
+    setMobileOpen(false);
+    onNavigate(route);
+  };
+
+  return (
+    <header className="site-header">
+      <div className="container nav-inner">
+        <button
+          type="button"
+          className="brand-btn"
+          onClick={() => handleSelect('home')}
+          aria-label="TRINITY 2027 Home"
+        >
+          <svg
+            className="brand-mark"
+            viewBox="0 0 34 34"
+            fill="none"
+            aria-hidden="true"
+          >
+            <rect width="34" height="34" rx="7" fill="#0D1F2D" />
+            <path d="M17 7L26.5 24.5H7.5L17 7Z" stroke="#FFFFFF" strokeWidth="1.75" />
+            <circle cx="17" cy="19" r="2.5" fill="#965915" />
+          </svg>
+          <span className="brand-text">
+            <span className="brand-title">TRINITY 2027</span>
+            <span className="brand-sub">LTMMC &amp; GH, Sion · 13th Edition</span>
+          </span>
+        </button>
+
+        <nav aria-label="Primary Navigation">
+          <ul className="nav-links">
+            {NAV_ITEMS.map((item) => {
+              const active = currentRoute === item.route;
+              return (
+                <li key={item.route}>
+                  <button
+                    type="button"
+                    className={`nav-link-btn ${active ? 'is-active' : ''}`}
+                    aria-current={active ? 'page' : undefined}
+                    onClick={() => handleSelect(item.route)}
+                  >
+                    {item.label}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+
+        <button
+          type="button"
+          className="mobile-menu-btn"
+          aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
+          aria-expanded={mobileOpen}
+          aria-controls="mobile-navigation-drawer"
+          onClick={() => setMobileOpen((prev) => !prev)}
+        >
+          {mobileOpen ? <X size={20} strokeWidth={1.8} /> : <Menu size={20} strokeWidth={1.8} />}
+        </button>
+      </div>
+
+      <div
+        id="mobile-navigation-drawer"
+        className={`mobile-drawer ${mobileOpen ? 'is-open' : ''}`}
+      >
+        <ul className="mobile-nav-list">
+          <li>
+            <button
+              type="button"
+              className={`nav-link-btn ${currentRoute === 'home' ? 'is-active' : ''}`}
+              aria-current={currentRoute === 'home' ? 'page' : undefined}
+              onClick={() => handleSelect('home')}
+            >
+              Home
+            </button>
+          </li>
+          {NAV_ITEMS.map((item) => {
+            const active = currentRoute === item.route;
+            return (
+              <li key={item.route}>
+                <button
+                  type="button"
+                  className={`nav-link-btn ${active ? 'is-active' : ''}`}
+                  aria-current={active ? 'page' : undefined}
+                  onClick={() => handleSelect(item.route)}
+                >
+                  {item.label}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </header>
+  );
+}
+
