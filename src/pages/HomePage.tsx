@@ -7,6 +7,7 @@ import {
   ArrowDown,
   Award,
   BookOpen,
+  Box,
   Building2,
   CalendarDays,
   Clock,
@@ -17,12 +18,17 @@ import {
   Mic,
   Phone,
   RotateCcw,
+  ScanLine,
   ShieldCheck,
   Stethoscope,
 } from 'lucide-react';
+import { motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
+import { AnatomicalMriCanvas } from '../components/AnatomicalMriCanvas';
 import { IntroSequence } from '../components/IntroSequence';
+import { SplineSceneSlot } from '../components/SplineSceneSlot';
 import { TrinityWorldCanvas } from '../components/TrinityWorldCanvas';
+import { XRayLensPhoto } from '../components/XRayLensPhoto';
 import {
   CHRONICLE_MILESTONES,
   CONFERENCE_META,
@@ -38,6 +44,7 @@ import {
   WORKSHOP_SCHEDULE,
   type PageRoute,
 } from '../data/trinityData';
+import { soundEngine } from '../utils/soundEngine';
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
 
@@ -46,6 +53,8 @@ interface HomePageProps {
   showIntro: boolean;
   onIntroComplete: () => void;
   onReplayIntro: () => void;
+  isMuted: boolean;
+  onToggleMute: () => void;
 }
 
 const PILLAR_ICONS = {
@@ -64,20 +73,60 @@ const DAY_BUTTONS = [
   { day: 6, label: 'Day 6 · Feb 6' },
 ];
 
+const MRI_LANDMARKS = [
+  {
+    id: 'think',
+    motto: 'THINK',
+    region: 'Cranial · Prefrontal & Neural Axis',
+    range: [0, 0.36] as const,
+    summary:
+      'Intellectual inquiry, pre-clinical mastery, and diagnostic reasoning across Symposium, Incepto, and Diagknows.',
+    posClass: 'mri-callout-think',
+  },
+  {
+    id: 'testify',
+    motto: 'TESTIFY',
+    region: 'Thoracic · Cardiac & Carotid Axis',
+    range: [0.32, 0.68] as const,
+    summary:
+      'Evidence-based clinical storytelling, doctor–student debates in Genxys, Paper & Case defense, and Keynote Orations.',
+    posClass: 'mri-callout-testify',
+  },
+  {
+    id: 'triumph',
+    motto: 'TRIUMPH',
+    region: 'Systemic · Spinal & Surgical Precision',
+    range: [0.64, 1.01] as const,
+    summary:
+      'Hands-on bedside execution forged across Sion Hospital’s 1,900+ beds and seven surgical, BLS, and radiology workshops.',
+    posClass: 'mri-callout-triumph',
+  },
+];
+
 export function HomePage({
   onNavigate,
   showIntro,
   onIntroComplete,
   onReplayIntro,
+  isMuted,
+  onToggleMute,
 }: HomePageProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const mriSectionRef = useRef<HTMLElement | null>(null);
   const scrollProgressRef = useRef<number>(0);
+  const mriSliceRef = useRef<number>(0.18);
+  const mriVelocityRef = useRef<number>(0);
   const lenisRef = useRef<Lenis | null>(null);
 
   const [activeChapterIdx, setActiveChapterIdx] = useState(0);
   const [flightPercent, setFlightPercent] = useState(0);
+  const [mriProgress, setMriProgress] = useState(0.18);
   const [activeYear, setActiveYear] = useState<string>(CHRONICLE_MILESTONES[0].year);
   const [selectedDay, setSelectedDay] = useState<number>(1);
+  const [splineUrl, setSplineUrl] = useState<string>(
+    () => (import.meta.env.VITE_SPLINE_SCENE_URL as string | undefined) ?? '',
+  );
+  const [showSplineConfig, setShowSplineConfig] = useState(false);
 
   const activeMilestone =
     CHRONICLE_MILESTONES.find((m) => m.year === activeYear) ?? CHRONICLE_MILESTONES[0];
@@ -100,7 +149,7 @@ export function HomePage({
     })),
   ];
 
-  // Lock page scroll while the ECG -> Split -> Shatter intro is active
+  // Lock page scroll while the Surgical Theater ECG Intro is active
   useEffect(() => {
     if (!showIntro) return;
     const prevHtmlOverflow = document.documentElement.style.overflow;
@@ -140,7 +189,7 @@ export function HomePage({
     };
   }, [showIntro]);
 
-  // GSAP ScrollTrigger driving 3D camera flight progress & spatial card entrances
+  // GSAP ScrollTrigger driving 3D fly-through progress & MRI laser slice velocity
   useGSAP(
     () => {
       if (!containerRef.current) return;
@@ -160,6 +209,20 @@ export function HomePage({
           setActiveChapterIdx(idx);
         },
       });
+
+      if (mriSectionRef.current) {
+        ScrollTrigger.create({
+          trigger: mriSectionRef.current,
+          start: 'top top',
+          end: 'bottom bottom',
+          scrub: true,
+          onUpdate: (self) => {
+            mriSliceRef.current = self.progress;
+            mriVelocityRef.current = self.getVelocity() / 1800;
+            setMriProgress(self.progress);
+          },
+        });
+      }
 
       const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (!reducedMotion) {
@@ -188,6 +251,7 @@ export function HomePage({
   );
 
   const flyToChapter = (chapterId: string) => {
+    soundEngine.playShutterClick();
     const el = document.getElementById(chapterId);
     if (!el) return;
     if (lenisRef.current) {
@@ -197,9 +261,23 @@ export function HomePage({
     }
   };
 
+  const navigateWithSound = (
+    route: PageRoute,
+    options?: { day?: number; itemId?: string },
+  ) => {
+    soundEngine.playShutterClick();
+    onNavigate(route, options);
+  };
+
   return (
     <div ref={containerRef} className="flythrough-root">
-      {showIntro && <IntroSequence onComplete={onIntroComplete} />}
+      {showIntro && (
+        <IntroSequence
+          onComplete={onIntroComplete}
+          isMuted={isMuted}
+          onToggleMute={onToggleMute}
+        />
+      )}
 
       {/* Persistent 3D Fly-Through World */}
       <TrinityWorldCanvas progressRef={scrollProgressRef} />
@@ -215,8 +293,12 @@ export function HomePage({
           <button
             type="button"
             className="hud-replay-btn"
-            onClick={onReplayIntro}
-            title="Replay ECG Shockwave & Glass Shatter Intro"
+            onMouseEnter={() => soundEngine.playHoverPing()}
+            onClick={() => {
+              soundEngine.playShutterClick();
+              onReplayIntro();
+            }}
+            title="Replay Diagnostic ECG & Glass Shatter Intro"
           >
             <RotateCcw size={13} strokeWidth={2} />
             Replay Intro
@@ -231,6 +313,7 @@ export function HomePage({
                 key={ch.id}
                 type="button"
                 className={`hud-chapter-pill ${active ? 'is-active' : ''}`}
+                onMouseEnter={() => soundEngine.playHoverPing()}
                 onClick={() => flyToChapter(ch.id)}
               >
                 <span className="tabular-nums">{ch.index}</span>
@@ -246,7 +329,12 @@ export function HomePage({
         <div className="container">
           <div className="glass-split-grid">
             {/* Left Side: About TRINITY */}
-            <article className="glass-panel glass-panel-cyan">
+            <motion.article
+              className="glass-panel glass-panel-cyan"
+              initial={{ opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.65, ease: [0.23, 1, 0.32, 1] }}
+            >
               <div>
                 <span className="spatial-badge spatial-badge-cyan">
                   <Activity size={14} strokeWidth={2} />
@@ -266,41 +354,49 @@ export function HomePage({
                 ))}
               </div>
 
-              <div className="spatial-photo-frame">
-                <img
-                  src="/images/trinity-colloquium.jpg"
-                  alt="Historic medical college amphitheater lecture hall prepared for TRINITY"
-                />
-              </div>
+              <XRayLensPhoto
+                src="/images/trinity-colloquium.jpg"
+                alt="Historic medical college amphitheater lecture hall prepared for TRINITY"
+                telemetryTag="X-RAY LENS · AMPHITHEATER"
+                blueprintLabel="AMPHITHEATER WIREFRAME · Z +22.0m"
+              />
 
               <div className="spatial-actions">
                 <button
                   type="button"
                   className="btn-spatial-primary"
-                  onClick={() => onNavigate('events')}
+                  onMouseEnter={() => soundEngine.playHoverPing()}
+                  onClick={() => navigateWithSound('events')}
                 >
                   Explore Events
                 </button>
                 <button
                   type="button"
                   className="btn-spatial-secondary"
-                  onClick={() => onNavigate('workshops')}
+                  onMouseEnter={() => soundEngine.playHoverPing()}
+                  onClick={() => navigateWithSound('workshops')}
                 >
                   Browse Workshops
                 </button>
                 <button
                   type="button"
                   className="btn-spatial-ghost"
-                  onClick={() => flyToChapter('chapter-trinity')}
+                  onMouseEnter={() => soundEngine.playHoverPing()}
+                  onClick={() => flyToChapter('chapter-mri')}
                 >
-                  Begin Fly-Through
+                  MRI Scan Tour
                   <ArrowDown size={15} strokeWidth={2} />
                 </button>
               </div>
-            </article>
+            </motion.article>
 
             {/* Right Side: About LTMMC & GH */}
-            <article className="glass-panel glass-panel-brass">
+            <motion.article
+              className="glass-panel glass-panel-brass"
+              initial={{ opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.65, delay: 0.08, ease: [0.23, 1, 0.32, 1] }}
+            >
               <div>
                 <span className="spatial-badge spatial-badge-brass">
                   <Building2 size={14} strokeWidth={2} />
@@ -321,38 +417,165 @@ export function HomePage({
                 ))}
               </div>
 
-              <div className="spatial-photo-frame">
-                <img
-                  src="/images/ltmmc-campus.jpg"
-                  alt="Heritage stone facade of Lokmanya Tilak Municipal Medical College and Sion Hospital"
-                />
-              </div>
+              <XRayLensPhoto
+                src="/images/ltmmc-campus.jpg"
+                alt="Heritage stone facade of Lokmanya Tilak Municipal Medical College and Sion Hospital"
+                telemetryTag="X-RAY LENS · SION 1947"
+                blueprintLabel="STRUCTURAL BLUEPRINT · SION CAMPUS"
+              />
 
               <div className="spatial-actions">
                 <button
                   type="button"
                   className="btn-spatial-secondary"
-                  onClick={() => onNavigate('orations')}
+                  onMouseEnter={() => soundEngine.playHoverPing()}
+                  onClick={() => navigateWithSound('orations')}
                 >
                   Eminent Orators
                 </button>
                 <button
                   type="button"
                   className="btn-spatial-secondary"
-                  onClick={() => onNavigate('tedx')}
+                  onMouseEnter={() => soundEngine.playHoverPing()}
+                  onClick={() => navigateWithSound('tedx')}
                 >
                   TEDx
                 </button>
                 <button
                   type="button"
                   className="btn-spatial-ghost"
+                  onMouseEnter={() => soundEngine.playHoverPing()}
                   onClick={() => flyToChapter('chapter-ltmmc')}
                 >
                   LTMMC Heritage
                   <ArrowDown size={15} strokeWidth={2} />
                 </button>
               </div>
-            </article>
+            </motion.article>
+          </div>
+        </div>
+      </section>
+
+      {/* SIGNATURE FEATURE: Anatomical "X-Ray / MRI Slice" Scroll Scrubber + Spline Integration */}
+      <section
+        id="chapter-mri"
+        ref={mriSectionRef}
+        className="mri-scrubber-track"
+        aria-label="Anatomical X-Ray and MRI Slice Scrubber"
+      >
+        <div className="mri-sticky-stage">
+          <div className="container mri-stage-inner">
+            <div className="mri-top-bar">
+              <div>
+                <span className="spatial-badge spatial-badge-cyan">
+                  <ScanLine size={14} strokeWidth={2} />
+                  ANATOMICAL MRI SLICE SCRUBBER · GLSL SHADERS
+                </span>
+                <h2 className="spatial-h2" style={{ marginTop: 10 }}>
+                  Think · Testify · Triumph
+                </h2>
+              </div>
+
+              <div className="mri-controls-right">
+                <div className="mri-slice-readout tabular-nums">
+                  <span>SLICE DEPTH</span>
+                  <strong>{Math.round(mriProgress * 100)}%</strong>
+                </div>
+                <button
+                  type="button"
+                  className="hud-replay-btn"
+                  onMouseEnter={() => soundEngine.playHoverPing()}
+                  onClick={() => {
+                    soundEngine.playShutterClick();
+                    setShowSplineConfig((v) => !v);
+                  }}
+                >
+                  <Box size={14} strokeWidth={2} />
+                  {splineUrl ? 'Spline Active' : 'Spline 3D Slot'}
+                </button>
+              </div>
+            </div>
+
+            {showSplineConfig && (
+              <motion.div
+                className="spline-drawer"
+                initial={{ opacity: 0, y: -8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.25, ease: [0.23, 1, 0.32, 1] }}
+              >
+                <label htmlFor="spline-url-input">
+                  Paste an exported Spline <code>.splinecode</code> URL to swap the center-stage 3D
+                  model live (leave blank to use the custom GLSL MRI Shader model):
+                </label>
+                <div className="spline-input-row">
+                  <input
+                    id="spline-url-input"
+                    type="url"
+                    placeholder="https://prod.spline.design/.../scene.splinecode"
+                    value={splineUrl}
+                    onChange={(e) => setSplineUrl(e.target.value)}
+                  />
+                  {splineUrl && (
+                    <button
+                      type="button"
+                      className="btn-spatial-secondary"
+                      onClick={() => setSplineUrl('')}
+                    >
+                      Use GLSL MRI
+                    </button>
+                  )}
+                </div>
+              </motion.div>
+            )}
+
+            <div className="mri-center-layout">
+              {/* Center 3D Translucent Cranium & Thoracic MRI Model (or Spline Scene) */}
+              <div className="mri-viewport-box">
+                <SplineSceneSlot
+                  sceneUrl={splineUrl}
+                  fallback={
+                    <AnatomicalMriCanvas
+                      sliceProgressRef={mriSliceRef}
+                      velocityRef={mriVelocityRef}
+                    />
+                  }
+                />
+                <div className="mri-axis-legend tabular-nums" aria-hidden="true">
+                  <span className="legend-cyan">● NEURAL TRACTS</span>
+                  <span className="legend-crimson">● VASCULAR ARTERIAL</span>
+                </div>
+              </div>
+
+              {/* Clinical Milestone Callouts Locking onto Anatomical Planes */}
+              <div className="mri-callouts-stack">
+                {MRI_LANDMARKS.map((lm) => {
+                  const isActive = mriProgress >= lm.range[0] && mriProgress <= lm.range[1];
+                  return (
+                    <motion.div
+                      key={lm.id}
+                      className={`mri-callout-card ${lm.posClass} ${isActive ? 'is-locked' : ''}`}
+                      animate={{
+                        scale: isActive ? 1.02 : 0.98,
+                        opacity: isActive ? 1 : 0.52,
+                        x: isActive ? 0 : 10,
+                      }}
+                      transition={{ type: 'spring', stiffness: 260, damping: 26 }}
+                    >
+                      <div className="mri-leader-line" aria-hidden="true">
+                        <span className="mri-leader-dot" />
+                      </div>
+                      <div className="mri-callout-content">
+                        <div className="mri-callout-top">
+                          <span className="mri-motto-tag">{lm.motto}</span>
+                          <span className="mri-region-label">{lm.region}</span>
+                        </div>
+                        <p>{lm.summary}</p>
+                      </div>
+                    </motion.div>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -390,14 +613,16 @@ export function HomePage({
               <button
                 type="button"
                 className="btn-spatial-primary"
-                onClick={() => onNavigate('events')}
+                onMouseEnter={() => soundEngine.playHoverPing()}
+                onClick={() => navigateWithSound('events')}
               >
                 See All 8 Events
               </button>
               <button
                 type="button"
                 className="btn-spatial-secondary"
-                onClick={() => onNavigate('orations')}
+                onMouseEnter={() => soundEngine.playHoverPing()}
+                onClick={() => navigateWithSound('orations')}
               >
                 Explore Past Luminaries
               </button>
@@ -428,7 +653,6 @@ export function HomePage({
               ))}
             </div>
 
-            {/* Interactive Chronicle inside the 3D chapter */}
             <div className="spatial-chronicle">
               <div className="spatial-chronicle-tabs" role="tablist" aria-label="Historical milestones">
                 {CHRONICLE_MILESTONES.map((item) => {
@@ -440,7 +664,11 @@ export function HomePage({
                       role="tab"
                       aria-selected={isActive}
                       className={`spatial-year-btn tabular-nums ${isActive ? 'is-active' : ''}`}
-                      onClick={() => setActiveYear(item.year)}
+                      onMouseEnter={() => soundEngine.playHoverPing()}
+                      onClick={() => {
+                        soundEngine.playShutterClick();
+                        setActiveYear(item.year);
+                      }}
                     >
                       <span>{item.year}</span>
                       <small>{item.entity}</small>
@@ -449,13 +677,21 @@ export function HomePage({
                 })}
               </div>
 
-              <div className="spatial-chronicle-body" role="tabpanel">
+              <motion.div
+                key={activeMilestone.year}
+                className="spatial-chronicle-body"
+                role="tabpanel"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.28, ease: [0.23, 1, 0.32, 1] }}
+              >
                 <h3>
-                  <span className="tabular-nums">{activeMilestone.year}</span> — {activeMilestone.title}
+                  <span className="tabular-nums">{activeMilestone.year}</span> —{' '}
+                  {activeMilestone.title}
                 </h3>
                 <p>{activeMilestone.summary}</p>
                 <p className="muted">{activeMilestone.detail}</p>
-              </div>
+              </motion.div>
             </div>
           </article>
         </div>
@@ -517,7 +753,8 @@ export function HomePage({
               <button
                 type="button"
                 className="btn-spatial-primary"
-                onClick={() => onNavigate('workshops')}
+                onMouseEnter={() => soundEngine.playHoverPing()}
+                onClick={() => navigateWithSound('workshops')}
               >
                 Explore 7 Hands-on Workshops
               </button>
@@ -544,14 +781,18 @@ export function HomePage({
               {PROGRAMME_PILLARS.map((pillar) => {
                 const Icon = PILLAR_ICONS[pillar.id as keyof typeof PILLAR_ICONS] ?? BookOpen;
                 return (
-                  <div key={pillar.id} className="spatial-pillar-card">
+                  <div
+                    key={pillar.id}
+                    className="spatial-pillar-card"
+                    onMouseEnter={() => soundEngine.playHoverPing()}
+                  >
                     <Icon size={18} strokeWidth={1.9} className="spatial-pillar-icon" />
                     <h3>{pillar.title}</h3>
                     <p>{pillar.description}</p>
                     <button
                       type="button"
                       className="btn-spatial-ghost"
-                      onClick={() => onNavigate(pillar.route)}
+                      onClick={() => navigateWithSound(pillar.route)}
                     >
                       {pillar.actionLabel}
                     </button>
@@ -571,7 +812,11 @@ export function HomePage({
                       role="tab"
                       aria-selected={isSelected}
                       className={`spatial-day-tab tabular-nums ${isSelected ? 'is-active' : ''}`}
-                      onClick={() => setSelectedDay(d.day)}
+                      onMouseEnter={() => soundEngine.playHoverPing()}
+                      onClick={() => {
+                        soundEngine.playShutterClick();
+                        setSelectedDay(d.day);
+                      }}
                     >
                       {d.label}
                     </button>
@@ -585,8 +830,9 @@ export function HomePage({
                     key={slot.id}
                     type="button"
                     className="spatial-agenda-row"
+                    onMouseEnter={() => soundEngine.playHoverPing()}
                     onClick={() =>
-                      onNavigate(slot.route, { day: slot.dayNumber, itemId: slot.itemId })
+                      navigateWithSound(slot.route, { day: slot.dayNumber, itemId: slot.itemId })
                     }
                   >
                     <div>
@@ -667,6 +913,7 @@ export function HomePage({
                     <a
                       className="spatial-contact-phone tabular-nums"
                       href={`tel:${person.phone.replace(/\s+/g, '')}`}
+                      onClick={() => soundEngine.playShutterClick()}
                     >
                       <Phone size={13} strokeWidth={2} />
                       {person.phone}

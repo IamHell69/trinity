@@ -1,11 +1,14 @@
-import { Menu, X } from 'lucide-react';
+import { Menu, Volume2, VolumeX, X } from 'lucide-react';
 import { useState } from 'react';
 import type { PageRoute } from '../data/trinityData';
+import { soundEngine } from '../utils/soundEngine';
 
 interface NavbarProps {
   currentRoute: PageRoute;
   onNavigate: (route: PageRoute) => void;
   theme?: 'dark' | 'light';
+  isMuted: boolean;
+  onToggleMute: () => void;
 }
 
 const NAV_ITEMS: { route: PageRoute; label: string }[] = [
@@ -15,10 +18,17 @@ const NAV_ITEMS: { route: PageRoute; label: string }[] = [
   { route: 'tedx', label: 'TEDx' },
 ];
 
-export function Navbar({ currentRoute, onNavigate, theme = 'light' }: NavbarProps) {
+export function Navbar({
+  currentRoute,
+  onNavigate,
+  theme = 'light',
+  isMuted,
+  onToggleMute,
+}: NavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const handleSelect = (route: PageRoute) => {
+    soundEngine.playShutterClick();
     setMobileOpen(false);
     onNavigate(route);
   };
@@ -29,6 +39,7 @@ export function Navbar({ currentRoute, onNavigate, theme = 'light' }: NavbarProp
         <button
           type="button"
           className="brand-btn"
+          onMouseEnter={() => soundEngine.playHoverPing()}
           onClick={() => handleSelect('home')}
           aria-label="TRINITY 2027 Home"
         >
@@ -55,36 +66,60 @@ export function Navbar({ currentRoute, onNavigate, theme = 'light' }: NavbarProp
           </span>
         </button>
 
-        <nav aria-label="Primary Navigation">
-          <ul className="nav-links">
-            {NAV_ITEMS.map((item) => {
-              const active = currentRoute === item.route;
-              return (
-                <li key={item.route}>
-                  <button
-                    type="button"
-                    className={`nav-link-btn ${active ? 'is-active' : ''}`}
-                    aria-current={active ? 'page' : undefined}
-                    onClick={() => handleSelect(item.route)}
-                  >
-                    {item.label}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
+        <div className="nav-right-cluster">
+          <nav aria-label="Primary Navigation">
+            <ul className="nav-links">
+              {NAV_ITEMS.map((item) => {
+                const active = currentRoute === item.route;
+                return (
+                  <li key={item.route}>
+                    <button
+                      type="button"
+                      className={`nav-link-btn ${active ? 'is-active' : ''}`}
+                      aria-current={active ? 'page' : undefined}
+                      onMouseEnter={() => soundEngine.playHoverPing()}
+                      onClick={() => handleSelect(item.route)}
+                    >
+                      {item.label}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
 
-        <button
-          type="button"
-          className="mobile-menu-btn"
-          aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
-          aria-expanded={mobileOpen}
-          aria-controls="mobile-navigation-drawer"
-          onClick={() => setMobileOpen((prev) => !prev)}
-        >
-          {mobileOpen ? <X size={20} strokeWidth={1.8} /> : <Menu size={20} strokeWidth={1.8} />}
-        </button>
+          <button
+            type="button"
+            className="audio-toggle-btn"
+            aria-label={isMuted ? 'Unmute UI sound effects' : 'Mute UI sound effects'}
+            aria-pressed={!isMuted}
+            onClick={() => {
+              onToggleMute();
+            }}
+            title={isMuted ? 'Enable surgical theater audio' : 'Mute UI audio'}
+          >
+            {isMuted ? (
+              <VolumeX size={16} strokeWidth={2} />
+            ) : (
+              <Volume2 size={16} strokeWidth={2} />
+            )}
+            <span className="audio-toggle-label">{isMuted ? 'Muted' : 'Audio'}</span>
+          </button>
+
+          <button
+            type="button"
+            className="mobile-menu-btn"
+            aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
+            aria-expanded={mobileOpen}
+            aria-controls="mobile-navigation-drawer"
+            onClick={() => {
+              soundEngine.playShutterClick();
+              setMobileOpen((prev) => !prev);
+            }}
+          >
+            {mobileOpen ? <X size={20} strokeWidth={1.8} /> : <Menu size={20} strokeWidth={1.8} />}
+          </button>
+        </div>
       </div>
 
       <div

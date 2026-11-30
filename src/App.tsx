@@ -13,6 +13,7 @@ import {
 import { DirectorySchedulePage, type DirectoryEntry } from './pages/DirectorySchedulePage';
 import { HomePage } from './pages/HomePage';
 import { TedxPage } from './pages/TedxPage';
+import { soundEngine } from './utils/soundEngine';
 
 function parseHashRoute(): PageRoute {
   const hash = window.location.hash.replace(/^#\/?/, '').toLowerCase();
@@ -59,6 +60,7 @@ export function App() {
   const [routeDay, setRouteDay] = useState<number | null>(null);
   const [routeItemId, setRouteItemId] = useState<string | null>(null);
   const [showIntro, setShowIntro] = useState<boolean>(() => parseHashRoute() === 'home');
+  const [isMuted, setIsMuted] = useState<boolean>(false);
 
   useEffect(() => {
     const onHashChange = () => {
@@ -67,6 +69,17 @@ export function App() {
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
+
+  const handleToggleMute = () => {
+    setIsMuted((prev) => {
+      const next = !prev;
+      soundEngine.setMuted(next);
+      if (!next) {
+        soundEngine.playShutterClick();
+      }
+      return next;
+    });
+  };
 
   const handleNavigate = (
     nextRoute: PageRoute,
@@ -91,6 +104,8 @@ export function App() {
         currentRoute={route}
         onNavigate={(r) => handleNavigate(r)}
         theme={isHomeDark ? 'dark' : 'light'}
+        isMuted={isMuted}
+        onToggleMute={handleToggleMute}
       />
 
       <main id="main-content">
@@ -103,6 +118,8 @@ export function App() {
               window.scrollTo({ top: 0, behavior: 'auto' });
               setShowIntro(true);
             }}
+            isMuted={isMuted}
+            onToggleMute={handleToggleMute}
           />
         )}
 

@@ -1,36 +1,34 @@
 import gsap from 'gsap';
+import { Volume2, VolumeX } from 'lucide-react';
+import { motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { soundEngine } from '../utils/soundEngine';
 
 interface IntroSequenceProps {
   onComplete: () => void;
+  isMuted: boolean;
+  onToggleMute: () => void;
 }
 
 type IntroStage = 'ecg' | 'freeze' | 'split' | 'ready' | 'shattering';
 
 function sampleEcgWaveform(tNorm: number): number {
-  // Produces realistic medical P-QRS-T beats across tNorm in [0, 1]
-  // Include 3 beats, with an amplified shockwave QRS spike near center (t ~ 0.50)
-  const centers = [0.22, 0.5, 0.78];
+  // Flatlines cleanly at start, then fires P-QRS-T complex & central high-voltage QRS shockwave
+  if (tNorm < 0.14) return 0;
+  const centers = [0.28, 0.5, 0.78];
   let y = 0;
 
   for (let i = 0; i < centers.length; i++) {
     const c = centers[i];
-    const amp = i === 1 ? 1.55 : 0.72;
+    const amp = i === 1 ? 1.65 : 0.7;
     const d = tNorm - c;
-
-    // P wave
-    y += amp * 0.14 * Math.exp(-Math.pow((d + 0.065) / 0.018, 2));
-    // Q dip
+    y += amp * 0.14 * Math.exp(-Math.pow((d + 0.06) / 0.017, 2));
     y -= amp * 0.18 * Math.exp(-Math.pow((d + 0.018) / 0.007, 2));
-    // R spike
-    y += amp * 1.0 * Math.exp(-Math.pow(d / 0.0085, 2));
-    // S dip
-    y -= amp * 0.28 * Math.exp(-Math.pow((d - 0.019) / 0.008, 2));
-    // T wave
-    y += amp * 0.24 * Math.exp(-Math.pow((d - 0.075) / 0.025, 2));
+    y += amp * 1.02 * Math.exp(-Math.pow(d / 0.008, 2));
+    y -= amp * 0.3 * Math.exp(-Math.pow((d - 0.019) / 0.008, 2));
+    y += amp * 0.24 * Math.exp(-Math.pow((d - 0.072) / 0.024, 2));
   }
-
   return y;
 }
 
@@ -43,7 +41,6 @@ function createTrinityGlassTexture(width: number, height: number): THREE.CanvasT
   const ctx = canvas.getContext('2d');
 
   if (ctx) {
-    // Deep translucent dark glass backing with subtle diagonal reflection
     const bgGrad = ctx.createLinearGradient(0, 0, cw, ch);
     bgGrad.addColorStop(0, 'rgba(6, 14, 24, 0.94)');
     bgGrad.addColorStop(0.45, 'rgba(11, 30, 44, 0.88)');
@@ -51,35 +48,31 @@ function createTrinityGlassTexture(width: number, height: number): THREE.CanvasT
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, cw, ch);
 
-    // Subtle cyan rim sheen
     const radial = ctx.createRadialGradient(cw * 0.5, ch * 0.48, 20, cw * 0.5, ch * 0.48, cw * 0.42);
-    radial.addColorStop(0, 'rgba(34, 211, 238, 0.18)');
+    radial.addColorStop(0, 'rgba(34, 211, 238, 0.2)');
     radial.addColorStop(0.55, 'rgba(14, 116, 144, 0.06)');
     radial.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = radial;
     ctx.fillRect(0, 0, cw, ch);
 
-    // Monumental "TRINITY" lettering baked onto the glass plane
     const fontSize = Math.round(Math.min(cw * 0.145, 210));
     ctx.font = `600 ${fontSize}px "Newsreader", Georgia, serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    ctx.shadowColor = 'rgba(34, 211, 238, 0.45)';
+    ctx.shadowColor = 'rgba(34, 211, 238, 0.48)';
     ctx.shadowBlur = 28;
     ctx.fillStyle = '#F0FAFF';
     ctx.fillText('TRINITY', cw * 0.5, ch * 0.47);
 
-    // Subtle glass specular stroke around letters
     ctx.shadowBlur = 0;
     ctx.lineWidth = 1.5;
     ctx.strokeStyle = 'rgba(186, 230, 253, 0.55)';
     ctx.strokeText('TRINITY', cw * 0.5, ch * 0.47);
 
-    // Subtitle
     const subSize = Math.round(Math.max(16, cw * 0.015));
     ctx.font = `500 ${subSize}px "Plus Jakarta Sans", sans-serif`;
-    ctx.fillStyle = 'rgba(165, 243, 252, 0.82)';
+    ctx.fillStyle = 'rgba(165, 243, 252, 0.84)';
     ctx.fillText('2027  ·  13TH EDITION  ·  LTMMC & GH, SION', cw * 0.5, ch * 0.61);
   }
 
@@ -89,7 +82,7 @@ function createTrinityGlassTexture(width: number, height: number): THREE.CanvasT
   return texture;
 }
 
-export function IntroSequence({ onComplete }: IntroSequenceProps) {
+export function IntroSequence({ onComplete, isMuted, onToggleMute }: IntroSequenceProps) {
   const [stage, setStage] = useState<IntroStage>(() =>
     typeof window !== 'undefined' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -98,13 +91,13 @@ export function IntroSequence({ onComplete }: IntroSequenceProps) {
   );
   const rootRef = useRef<HTMLDivElement | null>(null);
   const ecgCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const topShutterRef = useRef<HTMLDivElement | null>(null);
-  const bottomShutterRef = useRef<HTMLDivElement | null>(null);
+  const leftDoorRef = useRef<HTMLDivElement | null>(null);
+  const rightDoorRef = useRef<HTMLDivElement | null>(null);
   const wordLayerRef = useRef<HTMLDivElement | null>(null);
   const shatterCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const hasTriggeredShatter = useRef(false);
 
-  // Stage 1 -> 2 -> 3: ECG Shockwave -> Freeze -> Split Apart -> Reveal TRINITY
+  // Stage 1 -> 2 -> 3: Biometric Iris + ECG Flatline->QRS Spike -> Freeze -> Horizontal Operating Theater Door Split
   useEffect(() => {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reducedMotion) return;
@@ -117,9 +110,10 @@ export function IntroSequence({ onComplete }: IntroSequenceProps) {
     let rafId = 0;
     let frozenAt = 0;
     let splitTriggered = false;
+    let spikeSoundFired = false;
     const startTime = performance.now();
-    const sweepDuration = 1480; // ms for shockwave sweep
-    const freezeHold = 520; // ms frozen before split
+    const sweepDuration = 1520;
+    const freezeHold = 520;
 
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -141,19 +135,24 @@ export function IntroSequence({ onComplete }: IntroSequenceProps) {
 
       const progress = Math.min(1, elapsed / sweepDuration);
 
-      // Subtle dark telemetry baseline grid
-      ctx.strokeStyle = 'rgba(34, 211, 238, 0.06)';
+      if (progress >= 0.49 && !spikeSoundFired) {
+        spikeSoundFired = true;
+        soundEngine.playEcgSpike();
+      }
+
+      // Faint baseline
+      ctx.strokeStyle = 'rgba(34, 211, 238, 0.08)';
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(0, midY);
       ctx.lineTo(w, midY);
       ctx.stroke();
 
-      // Shockwave ring expanding from center R-peak when progress passes 0.5
+      // Shockwave ring on QRS spike
       if (progress >= 0.48) {
         const ringAge = Math.min(1, (progress - 0.48) / 0.52);
         const radius = ringAge * Math.max(w, h) * 0.52;
-        const alpha = (1 - ringAge) * 0.45;
+        const alpha = (1 - ringAge) * 0.48;
         ctx.beginPath();
         ctx.arc(w * 0.5, midY - amplitudePx * 0.65, radius, 0, Math.PI * 2);
         ctx.strokeStyle = `rgba(34, 211, 238, ${alpha.toFixed(3)})`;
@@ -161,11 +160,10 @@ export function IntroSequence({ onComplete }: IntroSequenceProps) {
         ctx.stroke();
       }
 
-      // Draw ECG trace up to current sweep progress
+      // ECG waveform trace
       const steps = 420;
       const maxStep = Math.floor(steps * progress);
 
-      // Outer cyan phosphor glow
       ctx.save();
       ctx.beginPath();
       for (let i = 0; i <= maxStep; i++) {
@@ -177,18 +175,16 @@ export function IntroSequence({ onComplete }: IntroSequenceProps) {
       }
       ctx.strokeStyle = '#06B6D4';
       ctx.shadowColor = '#22D3EE';
-      ctx.shadowBlur = progress >= 1 ? 22 : 16;
+      ctx.shadowBlur = progress >= 1 ? 24 : 16;
       ctx.lineWidth = 3.2;
       ctx.stroke();
 
-      // Crisp white-cyan inner filament
       ctx.shadowBlur = 0;
       ctx.strokeStyle = '#ECFEFF';
       ctx.lineWidth = 1.4;
       ctx.stroke();
       ctx.restore();
 
-      // Moving phosphor head while sweeping
       if (progress < 1) {
         const headX = progress * w;
         const headY = midY - sampleEcgWaveform(progress) * amplitudePx;
@@ -215,21 +211,22 @@ export function IntroSequence({ onComplete }: IntroSequenceProps) {
           onComplete: () => setStage('ready'),
         });
 
-        if (topShutterRef.current && bottomShutterRef.current && wordLayerRef.current) {
+        // Split horizontally like automated operating theater doors
+        if (leftDoorRef.current && rightDoorRef.current && wordLayerRef.current) {
           tl.to(
-            topShutterRef.current,
+            leftDoorRef.current,
             {
-              yPercent: -102,
-              duration: 0.9,
+              xPercent: -102,
+              duration: 0.92,
               ease: 'power4.inOut',
             },
             0,
           )
             .to(
-              bottomShutterRef.current,
+              rightDoorRef.current,
               {
-                yPercent: 102,
-                duration: 0.9,
+                xPercent: 102,
+                duration: 0.92,
                 ease: 'power4.inOut',
               },
               0,
@@ -241,7 +238,7 @@ export function IntroSequence({ onComplete }: IntroSequenceProps) {
                 opacity: 1,
                 scale: 1,
                 filter: 'blur(0px)',
-                duration: 0.85,
+                duration: 0.82,
                 ease: 'power3.out',
               },
               0.2,
@@ -262,12 +259,14 @@ export function IntroSequence({ onComplete }: IntroSequenceProps) {
     };
   }, []);
 
-  // Stage 4 -> 5: Tap anywhere -> WebGL 3D Glass Shatter -> Transition to Dashboard
+  // Stage 4 -> 5: Tap anywhere -> WebGL 3D Glass Shatter + Sub-Bass Entry Hum -> Dashboard
   const triggerShatter = (clientX?: number, clientY?: number) => {
+    soundEngine.unlock();
     if (hasTriggeredShatter.current) return;
     if (stage !== 'ready' && stage !== 'split') return;
     hasTriggeredShatter.current = true;
     setStage('shattering');
+    soundEngine.playShowcaseEntry();
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reducedMotion || !shatterCanvasRef.current) {
@@ -281,7 +280,6 @@ export function IntroSequence({ onComplete }: IntroSequenceProps) {
     const tapX = ((clientX ?? width * 0.5) / width) * 2 - 1;
     const tapY = -(((clientY ?? height * 0.5) / height) * 2 - 1);
 
-    // Hide underlying DOM word layer as WebGL glass texture takes over cleanly
     if (wordLayerRef.current) {
       wordLayerRef.current.style.opacity = '0';
     }
@@ -311,7 +309,6 @@ export function IntroSequence({ onComplete }: IntroSequenceProps) {
     const visibleHeight = 2 * Math.tan((42 * Math.PI) / 360) * camZ;
     const visibleWidth = visibleHeight * camera.aspect;
 
-    // Crisp rim + key lights for glass facets
     scene.add(new THREE.AmbientLight(0x8ee8f8, 1.15));
     const keyLight = new THREE.DirectionalLight(0xffffff, 2.4);
     keyLight.position.set(4, 6, 8);
@@ -322,7 +319,6 @@ export function IntroSequence({ onComplete }: IntroSequenceProps) {
 
     const glassTexture = createTrinityGlassTexture(width, height);
 
-    // Build radial + jittered grid triangles spanning the glass plane so every shard lines up seamlessly
     const cols = 10;
     const rows = 7;
     const pts: { x: number; y: number; u: number; v: number }[][] = [];
@@ -335,14 +331,17 @@ export function IntroSequence({ onComplete }: IntroSequenceProps) {
         let u = c / cols;
         let v = r / rows;
         if (c > 0 && c < cols) {
-          u += (Math.sin(r * 12.9898 + c * 78.233) * 0.5) * (0.45 / cols);
+          u += Math.sin(r * 12.9898 + c * 78.233) * 0.5 * (0.45 / cols);
         }
         if (r > 0 && r < rows) {
-          v += (Math.cos(r * 39.346 + c * 11.135) * 0.5) * (0.45 / rows);
+          v += Math.cos(r * 39.346 + c * 11.135) * 0.5 * (0.45 / rows);
         }
-        const x = (u - 0.5) * visibleWidth;
-        const y = (v - 0.5) * visibleHeight;
-        rowPts.push({ x, y, u, v });
+        rowPts.push({
+          x: (u - 0.5) * visibleWidth,
+          y: (v - 0.5) * visibleHeight,
+          u,
+          v,
+        });
       }
       pts.push(rowPts);
     }
@@ -389,7 +388,6 @@ export function IntroSequence({ onComplete }: IntroSequenceProps) {
         bevelSegments: 1,
       });
 
-      // Map UVs accurately back to full-screen glass texture
       const posAttr = geom.attributes.position;
       const uvAttr = geom.attributes.uv;
       for (let i = 0; i < posAttr.count; i++) {
@@ -445,7 +443,6 @@ export function IntroSequence({ onComplete }: IntroSequenceProps) {
     let prev = shatterStart;
     let rafId = 0;
 
-    // Fade out dark backing smoothly to reveal the 3D fly-through dashboard behind shards
     if (rootRef.current) {
       gsap.to(rootRef.current, {
         backgroundColor: 'rgba(2, 5, 9, 0)',
@@ -463,7 +460,7 @@ export function IntroSequence({ onComplete }: IntroSequenceProps) {
       for (let i = 0; i < shards.length; i++) {
         const s = shards[i];
         if (elapsedSec >= s.delay) {
-          s.vel.y -= 9.5 * dt; // gravity
+          s.vel.y -= 9.5 * dt;
           s.mesh.position.addScaledVector(s.vel, dt);
           s.mesh.rotation.x += s.rotVel.x * dt;
           s.mesh.rotation.y += s.rotVel.y * dt;
@@ -503,9 +500,9 @@ export function IntroSequence({ onComplete }: IntroSequenceProps) {
       className={`intro-overlay ${stage === 'shattering' ? 'is-shattering' : ''}`}
       role="dialog"
       aria-modal="true"
-      aria-label="TRINITY 2027 Interactive Arrival"
+      aria-label="TRINITY 2027 Surgical Theater Diagnostic Scan"
       onClick={(e) => {
-        if ((e.target as HTMLElement).closest('.intro-skip-btn')) return;
+        if ((e.target as HTMLElement).closest('.intro-controls-top')) return;
         triggerShatter(e.clientX, e.clientY);
       }}
       onKeyDown={(e) => {
@@ -518,24 +515,63 @@ export function IntroSequence({ onComplete }: IntroSequenceProps) {
       }}
       tabIndex={0}
     >
-      {/* Split Shutter Panels carrying the ECG shockwave */}
+      {/* Horizontal Automated Operating Theater Doors */}
       <div className="intro-shutters" aria-hidden="true">
-        <div ref={topShutterRef} className="intro-shutter intro-shutter-top" />
-        <div ref={bottomShutterRef} className="intro-shutter intro-shutter-bottom" />
+        <div ref={leftDoorRef} className="intro-door intro-door-left" />
+        <div ref={rightDoorRef} className="intro-door intro-door-right" />
       </div>
 
-      {/* Live ECG Shockwave Canvas (visible during ECG & Freeze, splits with shutters) */}
+      {/* Biometric Iris Lock-On Reticle */}
+      {(stage === 'ecg' || stage === 'freeze') && (
+        <motion.div
+          className="biometric-iris-wrap"
+          aria-hidden="true"
+          initial={{ scale: 1.18, opacity: 0.45 }}
+          animate={
+            stage === 'freeze'
+              ? { scale: 1, opacity: 0.95, rotate: 45 }
+              : { scale: 1, opacity: 0.78, rotate: 180 }
+          }
+          transition={{ duration: 1.4, ease: [0.23, 1, 0.32, 1] }}
+        >
+          <svg viewBox="0 0 240 240" className="biometric-iris-svg">
+            <circle
+              cx="120"
+              cy="120"
+              r="104"
+              fill="none"
+              stroke="rgba(34,211,238,0.28)"
+              strokeWidth="1"
+              strokeDasharray="12 8"
+            />
+            <circle
+              cx="120"
+              cy="120"
+              r="76"
+              fill="none"
+              stroke="rgba(34,211,238,0.5)"
+              strokeWidth="1.2"
+              strokeDasharray="32 14"
+            />
+            <circle cx="120" cy="120" r="36" fill="none" stroke="rgba(244,63,94,0.45)" strokeWidth="1" />
+          </svg>
+        </motion.div>
+      )}
+
+      {/* Live ECG Waveform & Shockwave */}
       {(stage === 'ecg' || stage === 'freeze') && (
         <canvas ref={ecgCanvasRef} className="intro-ecg-canvas" aria-hidden="true" />
       )}
 
-      {stage === 'freeze' && (
+      {(stage === 'ecg' || stage === 'freeze') && (
         <div className="intro-telemetry-badge tabular-nums" aria-hidden="true">
-          ECG CAPTURE · SIGNAL LOCKED
+          {stage === 'ecg'
+            ? 'BIOMETRIC IRIS · DIAGNOSTIC SCAN'
+            : 'QRS LOCKED · OPERATING THEATER READY'}
         </div>
       )}
 
-      {/* Revealed Glass TRINITY Wordmark after split */}
+      {/* Revealed TRINITY Wordmark after doors split */}
       <div
         ref={wordLayerRef}
         className={`intro-word-stage ${stage === 'ready' || stage === 'split' ? 'is-visible' : ''}`}
@@ -559,16 +595,33 @@ export function IntroSequence({ onComplete }: IntroSequenceProps) {
         aria-hidden="true"
       />
 
-      <button
-        type="button"
-        className="intro-skip-btn"
-        onClick={(e) => {
-          e.stopPropagation();
-          onComplete();
-        }}
-      >
-        Skip intro
-      </button>
+      <div className="intro-controls-top">
+        <button
+          type="button"
+          className="intro-audio-btn"
+          aria-label={isMuted ? 'Unmute UI sound' : 'Mute UI sound'}
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleMute();
+          }}
+        >
+          {isMuted ? <VolumeX size={16} strokeWidth={2} /> : <Volume2 size={16} strokeWidth={2} />}
+          <span>{isMuted ? 'Sound Off' : 'Sound On'}</span>
+        </button>
+
+        <button
+          type="button"
+          className="intro-skip-btn"
+          onClick={(e) => {
+            e.stopPropagation();
+            soundEngine.unlock();
+            soundEngine.playShowcaseEntry();
+            onComplete();
+          }}
+        >
+          Skip intro
+        </button>
+      </div>
     </div>
   );
 }

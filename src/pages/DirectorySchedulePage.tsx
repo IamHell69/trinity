@@ -2,6 +2,7 @@ import { CalendarDays, Clock, MapPin } from 'lucide-react';
 import { useState } from 'react';
 import { MiniCalendar } from '../components/MiniCalendar';
 import type { ScheduleSlot } from '../data/trinityData';
+import { soundEngine } from '../utils/soundEngine';
 
 export interface DirectoryEntry {
   id: string;
@@ -51,6 +52,7 @@ export function DirectorySchedulePage({
       : items.filter((item) => item.filterGroup === activeFilter);
 
   const handleSelectItem = (itemId: string) => {
+    soundEngine.playShutterClick();
     setSelectedItemId(itemId);
     const matchingSlot = slots.find((s) => s.itemId === itemId);
     if (matchingSlot) {
@@ -59,6 +61,7 @@ export function DirectorySchedulePage({
   };
 
   const handleSelectSlot = (slot: ScheduleSlot) => {
+    soundEngine.playShutterClick();
     setSelectedItemId(slot.itemId);
     setActiveFilter('all');
     const targetEl = document.getElementById(`item-${slot.itemId}`);
