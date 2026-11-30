@@ -5,6 +5,7 @@ import type { PageRoute } from '../data/trinityData';
 interface NavbarProps {
   currentRoute: PageRoute;
   onNavigate: (route: PageRoute) => void;
+  theme?: 'dark' | 'light';
 }
 
 const NAV_ITEMS: { route: PageRoute; label: string }[] = [
@@ -14,7 +15,7 @@ const NAV_ITEMS: { route: PageRoute; label: string }[] = [
   { route: 'tedx', label: 'TEDx' },
 ];
 
-export function Navbar({ currentRoute, onNavigate }: NavbarProps) {
+export function Navbar({ currentRoute, onNavigate, theme = 'light' }: NavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const handleSelect = (route: PageRoute) => {
@@ -23,7 +24,7 @@ export function Navbar({ currentRoute, onNavigate }: NavbarProps) {
   };
 
   return (
-    <header className="site-header">
+    <header className={`site-header ${theme === 'dark' ? 'is-dark-header' : ''}`}>
       <div className="container nav-inner">
         <button
           type="button"
@@ -37,9 +38,16 @@ export function Navbar({ currentRoute, onNavigate }: NavbarProps) {
             fill="none"
             aria-hidden="true"
           >
-            <rect width="34" height="34" rx="7" fill="#0D1F2D" />
+            <rect
+              width="34"
+              height="34"
+              rx="7"
+              fill={theme === 'dark' ? '#0B2233' : '#0D1F2D'}
+              stroke={theme === 'dark' ? '#22D3EE' : 'none'}
+              strokeOpacity="0.4"
+            />
             <path d="M17 7L26.5 24.5H7.5L17 7Z" stroke="#FFFFFF" strokeWidth="1.75" />
-            <circle cx="17" cy="19" r="2.5" fill="#965915" />
+            <circle cx="17" cy="19" r="2.5" fill={theme === 'dark' ? '#22D3EE' : '#965915'} />
           </svg>
           <span className="brand-text">
             <span className="brand-title">TRINITY 2027</span>
@@ -114,4 +122,3 @@ export function Navbar({ currentRoute, onNavigate }: NavbarProps) {
     </header>
   );
 }
-

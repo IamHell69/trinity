@@ -4,9 +4,9 @@ export interface ScheduleSlot {
   id: string;
   itemId: string;
   title: string;
-  date: string; // e.g. '2027-02-01'
-  dayNumber: number; // 1..6
-  dayLabel: string; // e.g. 'Mon, Feb 1'
+  date: string;
+  dayNumber: number;
+  dayLabel: string;
   time: string;
   venue: string;
   stage?: string;
@@ -46,6 +46,15 @@ export interface ChronicleMilestone {
   detail: string;
 }
 
+export interface FlythroughChapter {
+  id: string;
+  index: string;
+  label: string;
+  title: string;
+  align: 'split' | 'left' | 'right' | 'center';
+  zPos: number;
+}
+
 export const CONFERENCE_META = {
   name: 'TRINITY 2027',
   edition: '13th Edition',
@@ -56,6 +65,91 @@ export const CONFERENCE_META = {
   affiliation: 'Maharashtra University of Health Sciences, Nashik',
   recognition: 'National Medical Commission (NMC)',
   instagram: '@ltmmctrinity',
+};
+
+export const FLYTHROUGH_CHAPTERS: FlythroughChapter[] = [
+  {
+    id: 'chapter-dashboard',
+    index: '01',
+    label: 'Command Overview',
+    title: 'TRINITY 2027 × LTMMC & GH',
+    align: 'split',
+    zPos: 22,
+  },
+  {
+    id: 'chapter-trinity',
+    index: '02',
+    label: 'About TRINITY',
+    title: 'The Six-Day Medical Colloquium',
+    align: 'left',
+    zPos: -8,
+  },
+  {
+    id: 'chapter-ltmmc',
+    index: '03',
+    label: 'About LTMMC & GH',
+    title: 'Sion Hospital Since 1947',
+    align: 'right',
+    zPos: -38,
+  },
+  {
+    id: 'chapter-clinical',
+    index: '04',
+    label: 'Clinical & Academic Core',
+    title: 'Trauma, Neonatology & Discovery',
+    align: 'left',
+    zPos: -68,
+  },
+  {
+    id: 'chapter-programme',
+    index: '05',
+    label: 'Programme Architecture',
+    title: 'Four Pillars & Six-Day Rhythm',
+    align: 'right',
+    zPos: -98,
+  },
+  {
+    id: 'chapter-scale',
+    index: '06',
+    label: 'Scale & Partnerships',
+    title: 'Outreach, Glenmark & Contacts',
+    align: 'center',
+    zPos: -128,
+  },
+];
+
+export const TRINITY_LONGFORM = {
+  tagline: 'India’s First International Medical Students’ Conference',
+  lead:
+    'TRINITY is the official flagship annual fest and international medical colloquium of Lokmanya Tilak Municipal Medical College & General Hospital (LTMMC & GH), Sion, Mumbai. Built on the enduring ethos “by the students, of the students, for the students,” it exists to turn textbook curiosity into clinical mastery.',
+  paragraphs: [
+    'What began in 2011 as a modest, single-day academic gathering inside LTMMC has evolved over twelve editions into a prestigious six-day international Medical Colloquium. Returning for its 13th Edition from 1st to 6th February 2027, TRINITY convenes undergraduate medical students, resident doctors, professors, researchers, and distinguished luminaries under one roof at Sion.',
+    'Guided by its triad motto — Think. Testify. Triumph. — the conference balances scholarly rigor with practical bedside training. Delegates engage with Nobel-caliber and Padma-honored speakers during Keynote Addresses and Orations, test pre-clinical speed and clinical diagnosis in eight flagship Academic Competitions, defend original scientific inquiry in Paper, Case, and Poster arenas, and train directly on simulators in seven Hands-on Workshops.',
+    'Uniting participants across MBBS, dentistry, physiotherapy, occupational therapy, and allied health disciplines from across India and abroad, TRINITY 2027 expects ~4,000 total footfall across its six days with outreach targeting ~200 medical colleges nationwide.',
+  ],
+  highlights: [
+    { label: 'Inaugural Year', value: '2011' },
+    { label: '2027 Edition', value: '13th' },
+    { label: 'Format', value: '6-Day Colloquium' },
+    { label: 'Expected Footfall', value: '~4,000' },
+  ],
+};
+
+export const LTMMC_LONGFORM = {
+  tagline: 'Lokmanya Tilak Municipal Medical College & General Hospital · Sion, Mumbai',
+  lead:
+    'Popularly known across Mumbai and India as Sion Hospital, LTMMC & GH is one of the nation’s premier public tertiary-care hospitals and medical teaching institutes—affiliated with the Maharashtra University of Health Sciences (MUHS), Nashik and recognized by the National Medical Commission (NMC).',
+  paragraphs: [
+    'Its story began in 1947, the year of India’s independence, as a modest 10-bed municipal general hospital established to serve central Mumbai’s rapidly expanding neighborhoods. In 1964, Lokmanya Tilak Municipal Medical College was formally founded—named in honor of Lokmanya Bal Gangadhar Tilak—to anchor formal undergraduate and postgraduate medical education alongside relentless clinical service.',
+    'Today, managed by the Brihanmumbai Municipal Corporation (BMC), the institution operates with over 1,900+ hospital beds and treats millions of patients annually. That extraordinary clinical volume exposes ~200 annual MBBS entrants, MD/MS residents, and DM/MCh super-specialty fellows to rare pathologies, high-acuity emergencies, and real-world public health challenges.',
+    'In 1989, LTMMC & GH made medical history by pioneering Asia’s first Human Milk Bank, revolutionizing neonatal survival. Globally acclaimed for excellence in Trauma Care, Neonatology, Emergency Medicine, and Disaster & Mass Casualty Management, Sion Hospital pairs high-stakes clinical action with extensive laboratories, high-tech lecture theaters, and a sprawling central medical library.',
+  ],
+  highlights: [
+    { label: 'Hospital Founded', value: '1947 (10 Beds)' },
+    { label: 'College Founded', value: '1964' },
+    { label: 'Current Capacity', value: '1,900+ Beds' },
+    { label: 'Landmark First', value: 'Asia’s 1st Milk Bank' },
+  ],
 };
 
 export const CHRONICLE_MILESTONES: ChronicleMilestone[] = [
@@ -669,4 +763,3 @@ export const PR_CONTACTS = [
   { name: 'Mohit Lokhande', phone: '+91 89563 35543' },
   { name: 'Meet Narkhede', phone: '+91 93724 22052' },
 ];
-

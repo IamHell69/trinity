@@ -58,6 +58,7 @@ export function App() {
   const [route, setRoute] = useState<PageRoute>(parseHashRoute);
   const [routeDay, setRouteDay] = useState<number | null>(null);
   const [routeItemId, setRouteItemId] = useState<string | null>(null);
+  const [showIntro, setShowIntro] = useState<boolean>(() => parseHashRoute() === 'home');
 
   useEffect(() => {
     const onHashChange = () => {
@@ -78,16 +79,32 @@ export function App() {
     window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
+  const isHomeDark = route === 'home';
+
   return (
     <>
       <a className="skip-link" href="#main-content">
         Skip to main content
       </a>
 
-      <Navbar currentRoute={route} onNavigate={(r) => handleNavigate(r)} />
+      <Navbar
+        currentRoute={route}
+        onNavigate={(r) => handleNavigate(r)}
+        theme={isHomeDark ? 'dark' : 'light'}
+      />
 
       <main id="main-content">
-        {route === 'home' && <HomePage onNavigate={handleNavigate} />}
+        {route === 'home' && (
+          <HomePage
+            onNavigate={handleNavigate}
+            showIntro={showIntro}
+            onIntroComplete={() => setShowIntro(false)}
+            onReplayIntro={() => {
+              window.scrollTo({ top: 0, behavior: 'auto' });
+              setShowIntro(true);
+            }}
+          />
+        )}
 
         {route === 'events' && (
           <DirectorySchedulePage
@@ -132,7 +149,7 @@ export function App() {
         {route === 'tedx' && <TedxPage />}
       </main>
 
-      <footer className="site-footer">
+      <footer className={`site-footer ${isHomeDark ? 'is-dark-footer' : ''}`}>
         <div className="container footer-inner">
           <div>
             <strong>{CONFERENCE_META.name}</strong> · {CONFERENCE_META.edition} ·{' '}
